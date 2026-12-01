@@ -47,7 +47,7 @@ function Register() {
             await api.post('/users', { name, email, password });
 
             // Se der certo, avisa o utilizador e manda ele para o Login!
-            alert('Conta criada com sucesso! Faça login para entrar.');
+            alert('Solicitação recebida. Entre com seu e-mail e senha.');
             navigate('/login');
         } catch (err) {
             const apiError = err.response?.data?.error;
@@ -107,11 +107,10 @@ function Register() {
                 </form>
 
                 {/* Botão para voltar ao Login */}
-                <div style={{ marginTop: '20px', textAlign: 'center' }}>
-                    <p style={{ color: '#888', fontSize: '0.9rem', fontFamily: 'var(--font-family-accent)' }}>
+                <div className="auth-switch">
+                    <p>
                         Já tem uma conta?{' '}
                         <span
-                            style={{ color: 'var(--yellowish-green)', cursor: 'pointer', fontWeight: 'bold' }}
                             onClick={() => navigate('/login')}
                         >
                             Faça Login aqui

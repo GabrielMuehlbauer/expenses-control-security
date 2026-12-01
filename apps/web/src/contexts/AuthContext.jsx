@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
   }, []);
   async function signIn(email, password) {
     const response = await api.post('/auth/login', { email, password });
-    setUser(response.data.user); setAuthError(''); selectAccount('');
+    resetCsrf(response.data.csrfToken); setUser(response.data.user); setAuthError(''); selectAccount('');
   }
   async function signOut() {
     await api.post('/auth/logout');

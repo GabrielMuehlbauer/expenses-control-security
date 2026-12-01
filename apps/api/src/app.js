@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const config = require('./config/auth');
 const csrf = require('./middleware/csrf');
@@ -15,7 +16,7 @@ require('./models/associations');
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: { directives: {
-  defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", 'https://fonts.googleapis.com'],
   fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
   objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null
 } } }));
@@ -30,11 +31,15 @@ app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); nex
 app.get('/api/health', (_req, res) => res.json({ status: 'online' }));
 app.get('/api/auth/csrf', csrf.issue);
 app.use('/api', csrf.protect, require('./routes/userRoutes'));
-app.use('/api', auth);
+app.use('/api', auth, rateLimit({
+  limit: 300, windowMs: 60000, keyGenerator: req => req.user.id,
+  standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Muitas requisicoes. Aguarde e tente novamente.' }
+}));
 app.get('/api/auth/session', (req, res) => res.json({ user: publicUser(req.user) }));
 app.post('/api/auth/logout', async (req, res) => {
   await req.session.destroy();
   res.clearCookie(config.sessionCookie, config.cookieOptions);
+  res.clearCookie(config.csrfCookie, config.cookieOptions);
   res.status(204).end();
 });
 app.use('/api/children', require('./routes/familyRoutes'));

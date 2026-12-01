@@ -19,11 +19,14 @@ const ids = [];
 let alice, bob, categoryA, categoryB, expenseId;
 async function client(email) {
   const agent = request.agent(app);
-  const csrf = (await agent.get('/api/auth/csrf').expect(200)).body.csrfToken;
-  const signup = await agent.post('/api/users').set('X-CSRF-Token', csrf).send({ name: 'Teste de seguranca', email, password }).expect(201);
-  ids.push(signup.body.id);
-  const login = await agent.post('/api/auth/login').set('X-CSRF-Token', csrf).send({ email, password }).expect(200);
-  return { agent, csrf, id: signup.body.id, email, login, post: (url, body) => agent.post(url).set('X-CSRF-Token', csrf).send(body), put: (url, body) => agent.put(url).set('X-CSRF-Token', csrf).send(body), remove: url => agent.delete(url).set('X-CSRF-Token', csrf) };
+  const beforeLogin = (await agent.get('/api/auth/csrf').expect(200)).body.csrfToken;
+  await agent.post('/api/users').set('X-CSRF-Token', beforeLogin).send({ name: 'Teste de seguranca', email, password }).expect(204);
+  const login = await agent.post('/api/auth/login').set('X-CSRF-Token', beforeLogin).send({ email, password }).expect(200);
+  const { csrfToken: csrf, user } = login.body;
+  ids.push(user.id);
+  assert.notEqual(csrf, beforeLogin);
+  await agent.post('/api/categories').set('X-CSRF-Token', beforeLogin).send({ name: 'Token antigo' }).expect(403);
+  return { agent, csrf, id: user.id, email, login, post: (url, body) => agent.post(url).set('X-CSRF-Token', csrf).send(body), put: (url, body) => agent.put(url).set('X-CSRF-Token', csrf).send(body), remove: url => agent.delete(url).set('X-CSRF-Token', csrf) };
 }
 before(async () => {
   const connection = await mysql.createConnection({ host: process.env.MYSQL_HOST, port: Number(process.env.MYSQL_PORT), user: process.env.MYSQL_USER, password: process.env.MYSQL_PASSWORD });
@@ -47,6 +50,7 @@ test('seguranca e funcionalidades com banco real', async t => {
   await t.test('headers e respostas nao expoem framework ou senha', async () => {
     const response = await alice.agent.get('/api/auth/session').expect(200);
     assert.equal(response.headers['x-powered-by'], undefined);
+    assert.doesNotMatch(response.headers['content-security-policy'], /unsafe-inline/);
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
     assert.equal(response.body.user.password, undefined);
@@ -60,7 +64,7 @@ test('seguranca e funcionalidades com banco real', async t => {
     await alice.post('/api/users', { name: 'Teste', email: 'invalid', password: 'x' }).expect(400);
     await alice.post('/api/users', { name: 'Teste', email: 'valid@example.com', password, role: 'admin' }).expect(400);
     await alice.post('/api/users', { name: 'Teste', email: 'valid@example.com', password: 'a'.repeat(73) }).expect(400);
-    await alice.post('/api/users', { name: 'Teste', email: alice.email, password }).expect(409);
+    await alice.post('/api/users', { name: 'Teste', email: alice.email, password }).expect(204, '');
   });
   await t.test('sem sessao nao acessa dados privados', async () => { await request(app).get('/api/expenses').expect(401); });
   await t.test('CSRF ausente, adulterado e origem externa sao rejeitados', async () => {
@@ -121,6 +125,16 @@ test('seguranca e funcionalidades com banco real', async t => {
     await alice.agent.get('/api/expenses').query({ minAmount: '2', maxAmount: '1' }).expect(400);
     await alice.agent.get('/api/expenses').query({ startDate: '2026-02-01', endDate: '2026-01-01' }).expect(400);
     await alice.agent.get('/api/expenses').query({ minAmount: 'abc' }).expect(400);
+    const first = await alice.agent.get('/api/expenses?page=1&limit=1').expect(200);
+    const second = await alice.agent.get('/api/entries?page=2&limit=1').expect(200);
+    assert.equal(first.headers['x-total-count'], '2');
+    assert.equal(first.body.length, 1);
+    assert.equal(second.body.length, 1);
+    assert.notEqual(first.body[0].id, second.body[0].id);
+    for (const path of ['/api/categories', '/api/entries']) {
+      await alice.agent.get(path).query({ limit: 101 }).expect(400);
+      await alice.agent.get(path).query({ page: '1.5' }).expect(400);
+    }
     await alice.agent.get('/api/expenses').query({ categoryId: "' OR 1=1 --" }).expect(400);
   });
   await t.test('categoria em uso e protegida pela API e pelo banco', async () => {
@@ -161,6 +175,15 @@ test('seguranca e funcionalidades com banco real', async t => {
     await alice.put(`/api/categories/${categoryA}`, { name: 'Categoria editada', description: '' }).expect(200);
     await alice.remove(`/api/categories/${categoryA}`).expect(200);
     await alice.agent.get(`/api/categories/${categoryA}`).expect(404);
+  });
+  await t.test('cadastros aceitos consomem a cota e ela bloqueia a tentativa seguinte', async () => {
+    const register = () => alice.post('/api/users', { name: 'Teste', email: alice.email, password });
+    const accepted = await register().expect(204);
+    const remaining = Number(/\br=(\d+)/.exec(accepted.headers.ratelimit)[1]);
+    assert.ok(remaining < 19);
+    for (let index = 0; index < remaining; index++) await register().expect(204);
+    const limited = await register().expect(429);
+    assert.ok(Number(limited.headers['retry-after']) > 0);
   });
   await t.test('tentativas repetidas de login recebem limite', async () => {
     let last;

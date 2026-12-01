@@ -14,6 +14,7 @@ export default function FamilyPanel() {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   useEffect(() => {
     if (user.parentId) return;
@@ -23,8 +24,11 @@ export default function FamilyPanel() {
   }, [user.parentId, version]);
   if (user.parentId) return null;
   async function createChild(event) {
-    event.preventDefault(); setBusy(true); setError('');
-    try { await api.post('/children', form); setForm({ name: '', email: '', password: '' }); setVersion(value => value + 1); }
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await api.post('/children', form); setForm({ name: '', email: '', password: '' }); setVersion(value => value + 1);
+      setNotice('Solicitação recebida. Confira abaixo as contas vinculadas à sua família.');
+    }
     catch (failure) { setError(failure.response?.data?.error || 'Não foi possível criar a conta.'); }
     finally { setBusy(false); }
   }
@@ -49,6 +53,7 @@ export default function FamilyPanel() {
     <Modal isOpen={open} onClose={() => setOpen(false)}>
       <h2>Controle parental</h2><p>Os filhos acessam somente os próprios dados. O acesso inicial é apenas para visualizar.</p>
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       <form onSubmit={createChild} className={styles.form}>
         <h3>Criar conta de filho</h3>
         <Input label="Nome do filho" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} minLength={3} maxLength={120} required />

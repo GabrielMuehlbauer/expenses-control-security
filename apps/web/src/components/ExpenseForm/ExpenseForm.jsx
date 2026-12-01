@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import api from "../../services/api";
 import styles from "./ExpenseForm.module.css";
 import Input from "../Input/Input";
@@ -6,7 +6,7 @@ import WideButton from "../WideButton/WideButton";
 import Select from "../Select/Select";
 
 // Adicionamos a prop 'expenseToEdit'
-function ExpenseForm({ onClose, onExpenseAdded, expenseToEdit, defaultType = 'EXPENSE' }) {
+function ExpenseForm({ onClose, onExpenseAdded, expenseToEdit, defaultType = 'EXPENSE', categories }) {
     const [type, setType] = useState(expenseToEdit?.type || defaultType);
     const label = type === 'INCOME' ? 'Ganho' : 'Despesa';
     // 1. Estados dos inputs (Se tiver expenseToEdit, preenche com os dados, senão, fica vazio)
@@ -21,7 +21,7 @@ function ExpenseForm({ onClose, onExpenseAdded, expenseToEdit, defaultType = 'EX
     const [status, setStatus] = useState(expenseToEdit ? expenseToEdit.status : "PENDENTE");
 
     // 2. Estados para a API e opções estáticas
-    const [categoriesOptions, setCategoriesOptions] = useState([]);
+    const categoriesOptions = categories.map(cat => ({ value: cat.id, label: cat.name }));
     const [loading, setLoading] = useState(false);
 
     // Opções para o novo campo de Status
@@ -30,22 +30,6 @@ function ExpenseForm({ onClose, onExpenseAdded, expenseToEdit, defaultType = 'EX
         { value: "PAGA", label: type === 'INCOME' ? 'Recebida' : 'Paga' }
     ];
 
-    // 3. Busca as categorias assim que o modal abre
-    useEffect(() => {
-        async function fetchCategories() {
-            try {
-                const response = await api.get('/categories');
-                const formatOptions = response.data.map(cat => ({
-                    value: cat.id,
-                    label: cat.name
-                }));
-                setCategoriesOptions(formatOptions);
-            } catch (error) {
-                console.error("Erro ao buscar categorias:", error);
-            }
-        }
-        fetchCategories();
-    }, []);
 
     // 4. Envia os dados para a API (Criar ou Editar)
     async function handleSubmit(e) {

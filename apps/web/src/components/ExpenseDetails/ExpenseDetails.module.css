@@ -20,6 +20,10 @@
     font-family: var(--font-family-accent);
 }
 
+.dateStatus { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.dateStatus p { margin: 0; }
+.status { font-size: 0.75rem; padding: 4px 10px; border-radius: 8px; font-weight: bold; text-transform: uppercase; }
+
 .header {
     margin-bottom: 10px;
 }

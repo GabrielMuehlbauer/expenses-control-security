@@ -41,8 +41,6 @@ function ExpenseDetails({ expense, onClose, onExpenseDeleted, onEdit, canEdit = 
 
   // 1. Lógica de cores do status (igual ao ExpenseRow)
   const isPaga = expense.status === 'PAGA';
-  const statusColor = isPaga ? '#abd035' : '#993f3f';
-  const statusBg = isPaga ? 'rgba(0, 230, 118, 0.1)' : 'rgba(255, 183, 77, 0.1)';
 
   return (
     <div className={styles.container}>
@@ -52,21 +50,13 @@ function ExpenseDetails({ expense, onClose, onExpenseDeleted, onEdit, canEdit = 
         <h2 className={styles.title}>{expense.title}</h2>
 
         {/* Agrupamos a Data e o Status para ficarem alinhados lado a lado */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-          <p className={styles.date} style={{ margin: 0 }}>
+        <div className={styles.dateStatus}>
+          <p className={styles.date}>
             {civilDate(expense.date)}
           </p>
 
           {/* Etiqueta de Status */}
-          <span style={{
-            fontSize: '0.75rem',
-            padding: '4px 10px',
-            borderRadius: '8px',
-            backgroundColor: statusBg,
-            color: statusColor,
-            fontWeight: 'bold',
-            textTransform: 'uppercase'
-          }}>
+          <span className={`${styles.status} ${isPaga ? 'status-paid' : 'status-pending'}`}>
             {expense.status === 'PAGA' ? (expense.type === 'INCOME' ? 'Recebida' : 'Paga') : 'Pendente'}
           </span>
         </div>

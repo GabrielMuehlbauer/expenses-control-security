@@ -89,6 +89,9 @@
     },
     {
       "name": "Login",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "if (pm.response.code === 200) pm.collectionVariables.set('csrfToken', pm.response.json().csrfToken);"
+      ] } }],
       "request": {
         "method": "POST",
         "header": [
@@ -403,8 +406,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Filho criado\", () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set(\"childId\", pm.response.json().id);"
+              "pm.test(\"Solicitação recebida\", () => pm.response.to.have.status(204));"
             ]
           }
         }
@@ -412,6 +414,10 @@
     },
     {
       "name": "Listar filhos",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "const child = pm.response.json().find(item => item.email === pm.collectionVariables.get('childEmail'));",
+        "pm.collectionVariables.set('childId', child?.id || '');"
+      ] } }],
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/children",

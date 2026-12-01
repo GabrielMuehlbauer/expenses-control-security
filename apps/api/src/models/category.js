@@ -43,8 +43,8 @@ async function create(name, description, userId) {
 }
 
 // READ (Listar)
-async function getAll(userId) {
-    return await Category.findAll({ where: { userId } });
+async function getAll(userId, pagination) {
+    return await Category.findAll({ where: { userId }, order: [['name', 'ASC'], ['id', 'ASC']], ...pagination });
 }
 
 // READ (Obter por ID)

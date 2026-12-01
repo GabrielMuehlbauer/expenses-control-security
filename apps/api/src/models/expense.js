@@ -14,7 +14,7 @@ const Expense = sequelize.define('expense', {
   type: { type: DataTypes.ENUM('EXPENSE', 'INCOME'), allowNull: false, defaultValue: 'EXPENSE' }
 }, { indexes: [{ fields: ['userId', 'date'] }] });
 function create(title, amount, categoryId, date, description, userId, status, type = 'EXPENSE') { return Expense.create({ title, amount, categoryId, date, description, userId, status, type }); }
-function getAll(userId, filters = {}) {
+function getAll(userId, filters, pagination) {
   const where = { userId };
   for (const key of ['status', 'categoryId', 'type']) if (filters[key]) where[key] = filters[key];
   if (filters.minAmount !== undefined || filters.maxAmount !== undefined) {
@@ -27,7 +27,7 @@ function getAll(userId, filters = {}) {
     if (filters.startDate) where.date[Op.gte] = filters.startDate;
     if (filters.endDate) where.date[Op.lte] = filters.endDate;
   }
-  return Expense.findAll({ where, order: [['date', 'DESC'], ['createdAt', 'DESC']] });
+  return Expense.findAndCountAll({ where, order: [['date', 'DESC'], ['createdAt', 'DESC'], ['id', 'DESC']], ...pagination });
 }
 async function getTotal(userId) {
   const [row] = await Expense.findAll({ where: { userId, type: 'EXPENSE' }, attributes: [[sequelize.fn('SUM', sequelize.col('amount')), 'total']], raw: true });

@@ -16,7 +16,12 @@ User.beforeSave(async user => {
   if (typeof user.password !== 'string' || user.password.length < 12 || Buffer.byteLength(user.password) > 72) throw httpError(400, 'Senha deve ter pelo menos 12 caracteres e no maximo 72 bytes.');
   user.password = await bcrypt.hash(user.password, 12);
 });
-async function create(name, email, password) { return User.create({ name, email, password, role: 'user' }); }
+async function create(values) {
+  try { await User.create({ ...values, role: 'user' }); }
+  catch (error) {
+    if (error.name !== 'SequelizeUniqueConstraintError' || !error.errors.some(item => item.path === 'email')) throw error;
+  }
+}
 async function getByEmail(email) { return User.scope('withPassword').findOne({ where: { email } }); }
 function publicUser(user) {
   const { permissionsFor } = require('../middleware/permissions');

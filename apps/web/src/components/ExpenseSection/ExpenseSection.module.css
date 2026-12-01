@@ -158,6 +158,11 @@
     transition: 0.3s ease;
 }
 
+.message, .pagination { color: var(--light-yellowish-green); }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 15px; }
+.pagination button { background-color: var(--light-yellowish-green); color: var(--faded-yellowish-green); }
+.pagination button:disabled { opacity: 0.5; cursor: default; }
+
 .clearButton:hover {
     background-color: var(--yellowish-green);
 }

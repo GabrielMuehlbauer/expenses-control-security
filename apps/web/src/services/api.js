@@ -3,7 +3,7 @@ const api = axios.create({ baseURL: '/api', withCredentials: true, timeout: 1500
 let csrfPromise;
 let accountId = '';
 export function setRequestAccount(value) { accountId = value || ''; }
-export function resetCsrf() { csrfPromise = undefined; }
+export function resetCsrf(token) { csrfPromise = token ? Promise.resolve(token) : undefined; }
 async function csrfToken() {
   if (!csrfPromise) csrfPromise = api.get('/auth/csrf').then(response => response.data.csrfToken).catch(error => { resetCsrf(); throw error; });
   return csrfPromise;
@@ -19,4 +19,13 @@ api.interceptors.response.use(response => response, error => {
   if (error.response?.status === 403) resetCsrf();
   return Promise.reject(error);
 });
+export async function getCategories(signal) {
+  const categories = [];
+  const limit = 100;
+  for (let page = 1; ; page++) {
+    const { data } = await api.get('/categories', { params: { page, limit }, signal });
+    categories.push(...data);
+    if (data.length < limit) return categories;
+  }
+}
 export default api;

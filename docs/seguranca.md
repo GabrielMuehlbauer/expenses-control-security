@@ -13,14 +13,14 @@ Esta documentação descreve os controles implementados, usando como referência
 | Exposição por JavaScript | Cookie HttpOnly; Secure e prefixo `__Secure-` em produção; SameSite=Lax; nenhuma autenticação no localStorage | Cookie inspecionado pela API e pelo navegador |
 | CSRF | Cookie CSRF assinado, token em cabeçalho, vínculo do hash à sessão e verificação de origem/Fetch Metadata | Token ausente, diferente, sem cookie e transplantado rejeitados |
 | XSS | React apresenta texto sem inserir HTML; nenhum `dangerouslySetInnerHTML`; CSP no servidor que entrega o build | Texto HTML hostil aparece literalmente e não cria elemento executável |
-| Abuso de autenticação | Limite de falhas por IP em login/cadastro; respostas 429 com Retry-After | Sequência de falhas limitada |
+| Abuso de autenticação | Cadastro limitado a 20 tentativas por hora por IP, login a 5 falhas em 15 minutos por IP e rotas privadas a 300 requisições por minuto por usuário | Respostas 429 com Retry-After |
 | Dados inválidos | Validação de corpo, UUID, e-mail, tamanho, enums, valores, datas e filtros no servidor | Casos inválidos retornam 400 sem detalhes SQL |
 | Divulgação de informações | Erros centralizados; respostas internas genéricas e ID da requisição; não registrar corpos, cookies ou SQL | JSON incorreto/corpo excessivo recebem erros controlados |
 | Configuração/dependências | Arquivos de ambiente ignorados, segredo sem fallback, instalação por lockfile, auditoria na CI | Instalação limpa, lint, build e npm audit |
 
 ## Sessão e CSRF
 
-Antes de uma operação que altera dados, o cliente chama `GET /api/auth/csrf`, recebe o token CSRF e o mantém em memória. O servidor grava um cookie assinado HttpOnly. O cliente envia o token no cabeçalho `X-CSRF-Token`; o servidor compara o cabeçalho com o cookie e, em sessão autenticada, com o hash registrado na sessão. Login e cadastro também exigem CSRF. O JWT nunca é devolvido ao JavaScript.
+Antes de uma operação que altera dados, o cliente chama `GET /api/auth/csrf`, recebe o token CSRF e o mantém em memória. O servidor grava um cookie assinado HttpOnly. O cliente envia o token no cabeçalho `X-CSRF-Token`; o servidor compara o cabeçalho com o cookie e, em sessão autenticada, com o hash registrado na sessão. Login e cadastro também exigem CSRF. O login renova o cookie e devolve o novo `csrfToken` para as próximas operações. O logout limpa os dois cookies. O JWT nunca é devolvido ao JavaScript.
 
 `GET /api/auth/session` confirma o usuário atual. `POST /api/auth/logout` exclui a sessão e limpa o cookie. A expiração padrão é de uma hora, configurável de 60 segundos a 24 horas. Os registros expirados são removidos durante novos logins; a verificação também rejeita registros vencidos imediatamente.
 
@@ -28,11 +28,15 @@ Cookies HttpOnly reduzem o acesso direto ao token por JavaScript, mas não elimi
 
 ## Configuração de produção
 
-Use HTTPS, origem exata, usuário de banco dedicado e segredos próprios fora do repositório. O proxy deve servir a aplicação e a API na mesma origem. CSP permite estilos inline porque a interface original usa objetos `style`; scripts continuam restritos à própria origem. Fontes externas já utilizadas pelo design são permitidas nos domínios específicos.
+Use HTTPS, origem exata, usuário de banco dedicado e segredos próprios fora do repositório. O proxy deve servir a aplicação e a API na mesma origem. Estilos da interface vêm dos arquivos CSS e scripts são restritos à própria origem. Fontes externas já utilizadas pelo design são permitidas nos domínios específicos.
 
 O limitador em memória serve a uma instância de API. Uma implantação com múltiplas instâncias precisa de armazenamento compartilhado para esse controle. A aplicação não confia automaticamente em `X-Forwarded-For`; qualquer configuração de proxy deve ser limitada à infraestrutura efetiva.
 
 O override de `uuid` atualiza a dependência transitiva do Sequelize para a versão 11, que ainda oferece a interface CommonJS utilizada pelo ORM. Essa compatibilidade é coberta pelos testes com banco. A dependência `dottie` ainda é marcada como descontinuada pelo registro, sem alerta de vulnerabilidade na auditoria executada; acompanhar as atualizações do Sequelize.
+
+Cadastros válidos em `POST /api/users` e `POST /api/children` retornam 204 sem corpo inclusive quando o e-mail já existe. Uma duplicata preserva a senha e os vínculos da conta existente. O responsável pode consultar os filhos vinculados na listagem autenticada.
+
+As listagens de categorias e lançamentos aceitam `page` (a partir de 1) e `limit` (padrão 50, máximo 100). O histórico informa o total após os filtros no cabeçalho `X-Total-Count`.
 
 ## Controle parental
 

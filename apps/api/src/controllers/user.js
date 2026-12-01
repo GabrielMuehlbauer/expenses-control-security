@@ -10,8 +10,7 @@ const { httpError } = require('../utils/errors');
 const dummyHash = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
 class UserController {
   async create(name, email, password) {
-    if (await UserModel.getByEmail(email)) throw httpError(409, 'Nao foi possivel cadastrar com esses dados.');
-    return UserModel.create(name, email, password);
+    return UserModel.create({ name, email, password });
   }
   async login(email, password, csrfToken) {
     const user = await UserModel.getByEmail(email);
