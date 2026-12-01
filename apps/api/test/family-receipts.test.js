@@ -20,8 +20,9 @@ const password = 'FamiliaSegura!12345';
 const users = [];
 let parent, other, child, sibling, category, entry, png, pdf;
 async function login(email) {
-  const agent = request.agent(app), token = (await agent.get('/api/auth/csrf')).body.csrfToken;
-  const response = await agent.post('/api/auth/login').set('X-CSRF-Token', token).send({ email, password }).expect(200);
+  const agent = request.agent(app), beforeLogin = (await agent.get('/api/auth/csrf')).body.csrfToken;
+  const response = await agent.post('/api/auth/login').set('X-CSRF-Token', beforeLogin).send({ email, password }).expect(200);
+  const token = response.body.csrfToken;
   return { agent, token, user: response.body.user,
     post: (url, body, account) => agent.post(url).set('X-CSRF-Token', token).set('X-Account-Id', account || '').send(body),
     put: (url, body, account) => agent.put(url).set('X-CSRF-Token', token).set('X-Account-Id', account || '').send(body),
@@ -31,17 +32,22 @@ async function login(email) {
 }
 async function signup(suffix) {
   const email = `family-${run}-${suffix}@example.com`, agent = request.agent(app), token = (await agent.get('/api/auth/csrf')).body.csrfToken;
-  const response = await agent.post('/api/users').set('X-CSRF-Token', token).send({ name: 'Responsavel teste', email, password }).expect(201);
-  users.push(response.body.id); return login(email);
+  await agent.post('/api/users').set('X-CSRF-Token', token).send({ name: 'Responsavel teste', email, password }).expect(204);
+  const client = await login(email);
+  users.push(client.user.id); return client;
 }
 before(async () => {
   const result = spawnSync(process.execPath, [path.resolve(__dirname, '../src/database/migrate.js')], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   parent = await signup('parent'); other = await signup('other');
-  const created = await parent.post('/api/children', { name: 'Filho teste', email: `family-${run}-child@example.com`, password }).expect(201);
-  users.push(created.body.id); child = await login(created.body.email);
-  const second = await parent.post('/api/children', { name: 'Irmao teste', email: `family-${run}-sibling@example.com`, password }).expect(201);
-  users.push(second.body.id); sibling = second.body;
+  const childEmail = `family-${run}-child@example.com`, siblingEmail = `family-${run}-sibling@example.com`;
+  await parent.post('/api/children', { name: 'Filho teste', email: childEmail, password }).expect(204);
+  child = await login(childEmail); users.push(child.user.id);
+  await parent.post('/api/children', { name: 'Irmao teste', email: siblingEmail, password }).expect(204);
+  sibling = (await parent.get('/api/children')).body.find(value => value.email === siblingEmail);
+  users.push(sibling.id);
+  await other.post('/api/children', { name: 'Filho teste', email: childEmail, password }).expect(204, '');
+  assert.deepEqual((await other.get('/api/children')).body, []);
   category = (await parent.post('/api/categories', { name: 'Filho categoria' }, child.user.id).expect(201)).body.id;
   entry = (await parent.post('/api/entries', { title: 'Gasto do filho', amount: '10.25', categoryId: category, date: '2026-01-10', status: 'PAGA' }, child.user.id).expect(201)).body.expense.id;
   png = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#abcdef' } }).png().toBuffer();

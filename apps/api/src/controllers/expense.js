@@ -6,7 +6,7 @@ class ExpenseController {
     if (!await CategoryModel.getById(categoryId, userId)) throw httpError(400, 'Categoria invalida.');
     return ExpenseModel.create(title, amount, categoryId, date, description, userId, status, type);
   }
-  getAll(userId, filters) { return ExpenseModel.getAll(userId, filters); }
+  getAll(userId, filters, pagination) { return ExpenseModel.getAll(userId, filters, pagination); }
   getById(id, userId) { return ExpenseModel.getById(id, userId); }
   async update(id, values, userId) {
     await ExpenseModel.getById(id, userId);

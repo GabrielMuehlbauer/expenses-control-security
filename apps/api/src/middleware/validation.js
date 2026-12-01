@@ -54,6 +54,12 @@ function expense(body, partial = false) {
   }
   return result;
 }
+function pagination({ page = '1', limit = '50' }) {
+  if (![page, limit].every(value => typeof value === 'string' && /^[1-9]\d*$/.test(value))) fail('Paginacao invalida.');
+  const offset = (Number(page) - 1) * Number(limit);
+  if (!Number.isSafeInteger(offset) || Number(limit) > 100) fail('Paginacao invalida.');
+  return { limit: Number(limit), offset };
+}
 function filters(query) {
   bodyObject(query, ['status', 'categoryId', 'minAmount', 'maxAmount', 'startDate', 'endDate', 'type']);
   const result = {};
@@ -82,4 +88,4 @@ function child(body) {
   return { ...credentials({ name: body.name, email: body.email, password: body.password }, true), permissions: permissions(body.permissions === undefined ? ['VIEW'] : body.permissions) };
 }
 function permissionUpdate(body) { bodyObject(body, ['permissions']); return { permissions: permissions(body.permissions) }; }
-module.exports = { credentials, category, expense, filters, validate, validateId, money, date, text, child, permissionUpdate };
+module.exports = { credentials, category, expense, filters, pagination, validate, validateId, money, date, text, child, permissionUpdate };

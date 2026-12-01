@@ -12,7 +12,7 @@ import CategoryForm from '../../components/CategoryForm/CategoryForm';
 import CategoryDetails from '../../components/CategoryDetails/CategoryDetails';
 import FamilyPanel from '../../components/FamilyPanel/FamilyPanel';
 import Footer from '../../components/Footer/Footer';
-import api from '../../services/api';
+import api, { getCategories } from '../../services/api';
 
 function DashboardAccount() {
   const { user } = useContext(AuthContext);
@@ -23,7 +23,6 @@ function DashboardAccount() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [allCategories, setAllCategories] = useState([]);
   const [categoryTotals, setCategoryTotals] = useState([]);
-  const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
   const [expenseToEdit, setExpenseToEdit] = useState(null);
@@ -36,14 +35,15 @@ function DashboardAccount() {
   useEffect(() => {
     if (!canView) return;
     let active = true;
-    Promise.all([api.get('/dashboard/summary'), api.get('/categories'), api.get('/dashboard/expenses-by-category'), api.get('/entries')])
-      .then(([totals, categories, categoryValues, entries]) => {
+    const controller = new AbortController();
+    Promise.all([api.get('/dashboard/summary'), getCategories(controller.signal), api.get('/dashboard/expenses-by-category')])
+      .then(([totals, categories, categoryValues]) => {
         if (!active) return;
-        setSummary(totals.data); setAllCategories(categories.data); setCategoryTotals(categoryValues.data); setExpenses(entries.data); setError('');
+        setSummary(totals.data); setAllCategories(categories); setCategoryTotals(categoryValues.data); setError('');
       })
       .catch(() => { if (active) setError('Não foi possível atualizar seus dados. Tente novamente.'); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [refreshVersion, canView]);
   function openEntry(entry) { setSelectedExpense({ ...entry, category: allCategories.find(value => value.id === entry.categoryId) }); }
   function createEntry(type) { setExpenseToEdit(null); setDefaultType(type); setExpenseFormOpen(true); }
@@ -57,13 +57,13 @@ function DashboardAccount() {
       <div className={styles.dashboardSections}>
         <CategorySection allCategories={allCategories} categoryTotals={categoryTotals} loading={loading} canCreate={can('CREATE')}
           onAddClick={() => { setCategoryToEdit(null); setCategoryFormOpen(true); }} onCategoryClick={setSelectedCategory} />
-        <ExpenseSection onExpenseClick={openEntry} categories={allCategories} expenses={expenses} loading={loading} />
+        <ExpenseSection onExpenseClick={openEntry} categories={allCategories} refreshVersion={refreshVersion} />
       </div>
       {can('CREATE') && <div className={styles.entryActions}>
         <WideButton text="Criar Despesa +" onClick={() => createEntry('EXPENSE')} /><WideButton text="Criar Ganho +" onClick={() => createEntry('INCOME')} />
       </div>}
       <Modal isOpen={expenseFormOpen} onClose={() => setExpenseFormOpen(false)}>
-        <ExpenseForm onClose={() => setExpenseFormOpen(false)} onExpenseAdded={entrySaved} expenseToEdit={expenseToEdit} defaultType={defaultType} />
+        <ExpenseForm onClose={() => setExpenseFormOpen(false)} onExpenseAdded={entrySaved} expenseToEdit={expenseToEdit} defaultType={defaultType} categories={allCategories} />
       </Modal>
       <Modal isOpen={!!selectedExpense} onClose={() => setSelectedExpense(null)}>
         <ExpenseDetails expense={selectedExpense} onClose={() => setSelectedExpense(null)} onExpenseDeleted={() => { setSelectedExpense(null); refresh(); }}

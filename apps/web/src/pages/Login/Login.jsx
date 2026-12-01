@@ -94,11 +94,10 @@ function Login() {
                     />
 
                     {/* Novo: Opção para Cadastrar */}
-                    <div style={{ marginTop: '20px', textAlign: 'center' }}>
-                        <p style={{ color: '#888', fontSize: '0.9rem', fontFamily: 'var(--font-family-accent)' }}>
+                    <div className="auth-switch">
+                        <p>
                             Ainda não tem conta?{' '}
                             <span
-                                style={{ color: 'var(--yellowish-green)', cursor: 'pointer', fontWeight: 'bold' }}
                                 onClick={() => navigate('/register')}
                             >
                                 Cadastre-se aqui
